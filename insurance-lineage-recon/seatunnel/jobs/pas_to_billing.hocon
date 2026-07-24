@@ -1,0 +1,52 @@
+env {
+  parallelism = 1
+  job.mode = "BATCH"
+}
+
+source {
+  Jdbc {
+    url = "jdbc:postgresql://postgres:5432/insurance_dw"
+    driver = "org.postgresql.Driver"
+    user = "admin"
+    password = "adminpassword"
+    query = "SELECT policy_id, premium, discount_rate, policy_status, accounting_date FROM pas_prod.t_policy"
+    result_table_name = "src_pas_policy"
+  }
+}
+
+transform {
+  Sql {
+    source_table_name = "src_pas_policy"
+    result_table_name = "tgt_billing_invoice"
+
+    # 强制卡点规则：编写模块化 CTE，显式计算公式
+    query = """
+      WITH filtered_data AS (
+          SELECT
+              p.policy_id,
+              p.premium,
+              p.discount_rate,
+              p.accounting_date
+          FROM src_pas_policy p
+          WHERE p.policy_status = 'ISSUED'
+      )
+      SELECT
+          f.policy_id AS invoice_id,
+          f.premium * (1 - f.discount_rate) AS amount,
+          'ISSUED' AS invoice_status,
+          f.accounting_date
+      FROM filtered_data f
+    """
+  }
+}
+
+sink {
+  Jdbc {
+    source_table_name = "tgt_billing_invoice"
+    url = "jdbc:postgresql://postgres:5432/insurance_dw"
+    driver = "org.postgresql.Driver"
+    user = "admin"
+    password = "adminpassword"
+    query = "INSERT INTO billing_db.t_invoice (invoice_id, amount, invoice_status, accounting_date) VALUES (?, ?, ?, ?)"
+  }
+}
