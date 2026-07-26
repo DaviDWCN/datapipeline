@@ -5,17 +5,24 @@
    - Core Python tools (`push_lineage.py`, `run_reconciliation.py`, `sql_linter.py`) contain ZERO hardcoded domain tables, schemas (such as PAS, Billing, EBS), or hardcoded date columns.
    - Domain table structures (e.g. `pas_prod.t_policy`, `billing_db.t_invoice`) are strictly isolated as **configuration samples / test instances (样例配置)** rather than embedded inside core python tool code.
 
-2. **AST-Driven Generic Lineage Extraction**:
+2. **Enterprise Production Engineering Standard (生产级工程化设计)**:
+   - **Structured Logging**: Unified `logging.StreamHandler(sys.stdout)` with timestamping, levels, and logger instances replacing raw `print()` statements.
+   - **SQL Injection Prevention**: Strict Regex and `datetime.strptime` validation on input dates before string interpolation in reconciliation SQL generation.
+   - **Transaction Rollback Safety**: Automatic `conn.rollback()` handling on psycopg2 execution errors to prevent deadlocks and aborted transaction blocks.
+   - **CI/CD Quality Gate Alerts**: `--fail-on-discrepancy` command-line flag allowing reconciliation failures to return exit code `1` to break build pipelines.
+   - **Multi-Dialect AST Parsing**: `--dialect` support in `sql_linter.py` (Postgres, MySQL, Oracle, Spark SQL, ClickHouse).
+
+3. **AST-Driven Generic Lineage Extraction**:
    - `push_lineage.py` uses `sqlglot` to dynamically inspect HOCON source & sink JDBC queries, automatically extracting source and target table entities without pre-configured entity names.
 
-3. **Config-Driven & Ad-Hoc Auto-Discovery Reconciliation**:
+4. **Config-Driven & Ad-Hoc Auto-Discovery Reconciliation**:
    - `run_reconciliation.py` parses SQL header tags (`-- @job_id:`, `-- @tolerance:`) and supports configurable partition column names (`date_column`), supporting any financial / transactional system (PAS, Billing, EBS, SAP, GL).
 
-4. **Environment-Driven Infrastructure Configuration**:
-   - Database connection parameters (`POSTGRES_*`), OpenMetadata URL (`OPENMETADATA_URL`), and Linter thresholds (`MAX_SQL_LINES`) are fully configurable via environment variables with sensible defaults.
+5. **Environment-Driven Infrastructure Configuration**:
+   - Database connection parameters (`POSTGRES_*`), OpenMetadata URL (`OPENMETADATA_URL`), Linter thresholds (`MAX_SQL_LINES`), and Dialects (`SQL_DIALECT`) are fully configurable via environment variables with sensible defaults.
 
-5. **Cross-Platform UTF-8 Output Safeguard**:
+6. **Cross-Platform UTF-8 Output Safeguard**:
    - All Python scripts reconfigure `sys.stdout` to UTF-8 with error replacement to guarantee clean execution across Windows GBK terminals.
 
-6. **External Project Memory Integration**:
+7. **External Project Memory Integration**:
    - Integrated `m-cpg-go` (`D:\workspace\m-cpg-go\m-cpg-go.exe`) code graph and vector memory engine (`./m_cpg.db` & `./memory-bank/`) scoped strictly to this workspace.
