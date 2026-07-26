@@ -1,6 +1,8 @@
 import sys
 import os
+import logging
 import argparse
+from typing import Optional, List
 import requests
 import pyhocon
 import sqlglot
@@ -9,18 +11,22 @@ from sqlglot import exp
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)]
+)
+logger = logging.getLogger("LineageExtractor")
+
 OPENMETADATA_URL = os.getenv("OPENMETADATA_URL", "http://localhost:8585/api/v1/lineage")
 DB_PREFIX = os.getenv("DB_PREFIX", "insurance_dw")
 
-def extract_tables_from_sql(sql_query: str) -> list:
+def extract_tables_from_sql(sql_query: str) -> List[str]:
     if not sql_query:
         return []
     try:
         parsed = sqlglot.parse_one(sql_query, read="postgres")
-        tables = []
-        for table_expr in parsed.find_all(exp.Table):
-            table_name = table_expr.sql()
-            tables.append(table_name)
+        tables = [table_expr.sql() for table_expr in parsed.find_all(exp.Table)]
         return list(dict.fromkeys(tables))
     except Exception:
         return []
@@ -32,10 +38,10 @@ def format_fqn(table_name: str, db_prefix: str) -> str:
         return f"{db_prefix}.{table_name}"
     return table_name
 
-def extract_and_push_lineage(hocon_path: str, override_from: str = None, override_to: str = None):
+def extract_and_push_lineage(hocon_path: str, override_from: Optional[str] = None, override_to: Optional[str] = None) -> bool:
     if not os.path.exists(hocon_path):
-        print(f"❌ ERROR: HOCON 配置文件不存在: {hocon_path}")
-        return
+        logger.error(f"❌ ERROR: HOCON 配置文件不存在: {hocon_path}")
+        return False
 
     conf = pyhocon.ConfigFactory.parse_file(hocon_path)
 
@@ -60,14 +66,15 @@ def extract_and_push_lineage(hocon_path: str, override_from: str = None, overrid
             for select in parsed_transform.find_all(exp.Select):
                 for expr in select.expressions:
                     target_col = expr.alias_or_name
-                    source_cols = [f"{from_entity}.{col.name}" for col in expr.find_all(exp.Column)]
+                    raw_source_cols = [f"{from_entity}.{col.name}" for col in expr.find_all(exp.Column)]
+                    source_cols = list(dict.fromkeys(raw_source_cols))
                     if source_cols:
                         column_lineage.append({
                             "fromColumns": source_cols,
                             "toColumn": f"{to_entity}.{target_col}"
                         })
         except Exception as e:
-            print(f"⚠️ Transform SQL AST 解析警告: {e}")
+            logger.warning(f"⚠️ Transform SQL AST 解析警告: {e}")
 
     # 5. 构造通用 OpenMetadata Lineage Payload
     payload = {
@@ -91,11 +98,14 @@ def extract_and_push_lineage(hocon_path: str, override_from: str = None, overrid
     try:
         response = requests.put(OPENMETADATA_URL, json=payload, timeout=10)
         if response.ok:
-            print(f"🚀 成功将字段级血缘动态推送至 OpenMetadata! ({from_entity} -> {to_entity})")
+            logger.info(f"🚀 成功将字段级血缘动态推送至 OpenMetadata! ({from_entity} -> {to_entity})")
+            return True
         else:
-            print(f"⚠️ 血缘推送响应状态码 [{response.status_code}]: {response.text}")
+            logger.warning(f"⚠️ 血缘推送响应状态码 [{response.status_code}]: {response.text}")
+            return False
     except Exception as e:
-        print(f"⚠️ 无法连接到 OpenMetadata ({OPENMETADATA_URL}): {e}")
+        logger.warning(f"⚠️ 无法连接到 OpenMetadata ({OPENMETADATA_URL}): {e}")
+        return False
 
 def main():
     parser = argparse.ArgumentParser(description="Generic SeaTunnel HOCON Lineage Extractor")

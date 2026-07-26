@@ -17,4 +17,5 @@
 - [x] Domain-entity decoupling refactoring (`push_lineage.py` & `run_reconciliation.py` dynamic table & column AST parsing).
 - [x] Round 1 Code Review & Engineering Refactoring (SQL injection prevention, transaction rollback, standard logging, multi-dialect linter, CI/CD fail flags).
 - [x] Round 2 Code Review & Deep Bug Fixing (Docker container mount deadlock fix, CI/CD linting scope expansion, DDL idempotency, Linter regex precision fix, SQL monetary rounding).
+- [x] Round 3 Code Review & Standardization (Unified logging streams across all modules, Python 3.10+ type hints, Column lineage deduplication, Airflow python_bin override and fail-on-discrepancy integration).
 - [x] Project code graph re-indexing into local `m_cpg.db` memory database.

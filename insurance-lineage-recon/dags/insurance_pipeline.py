@@ -18,24 +18,28 @@ with DAG(
     description='A DAG to manage Insurance Pipeline (Lint -> Lineage -> Recon)',
     schedule_interval=timedelta(days=1),
     catchup=False,
+    tags=['insurance', 'lineage', 'reconciliation'],
 ) as dag:
 
-    # 1. SQL Linter Gate (Scan both jobs and reconciliation dir)
+    PYTHON_BIN = '{{ var.value.get("python_bin", "python3") }}'
+    REPO_PATH = '{{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}'
+
+    # 1. SQL Linter Gate (Scan reconciliation & job directories)
     lint_sql_task = BashOperator(
         task_id='lint_sql',
-        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/sql_linter.py {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/sql/reconciliation',
+        bash_command=f'{PYTHON_BIN} {REPO_PATH}/scripts/sql_linter.py {REPO_PATH}/sql/reconciliation',
     )
 
     # 2. Extract and Push Lineage
     push_lineage_task = BashOperator(
         task_id='push_lineage',
-        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/push_lineage.py',
+        bash_command=f'{PYTHON_BIN} {REPO_PATH}/scripts/push_lineage.py',
     )
 
-    # 3. Data Reconciliation (Auto-discovery mode)
+    # 3. Data Reconciliation (Auto-discovery mode with fail-on-discrepancy pipeline gate)
     run_recon_task = BashOperator(
         task_id='run_reconciliation',
-        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/run_reconciliation.py --dir {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/sql/reconciliation --date {{ ds }}',
+        bash_command=f'{PYTHON_BIN} {REPO_PATH}/scripts/run_reconciliation.py --dir {REPO_PATH}/sql/reconciliation --date {{{{ ds }}}} --fail-on-discrepancy',
     )
 
     # Define Workflow Dependencies
