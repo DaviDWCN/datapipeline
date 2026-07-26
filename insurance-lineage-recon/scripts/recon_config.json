@@ -1,0 +1,20 @@
+{
+    "reconciliation_jobs": [
+        {
+            "job_id": "pas_to_billing_recon",
+            "source": {
+                "table": "pas_prod.t_policy",
+                "metric_expr": "COALESCE(SUM(premium * (1 - discount_rate)), 0)",
+                "alias": "src_sum",
+                "condition": "policy_status = 'ISSUED'"
+            },
+            "target": {
+                "table": "billing_db.t_invoice",
+                "metric_expr": "COALESCE(SUM(amount), 0)",
+                "alias": "tgt_sum",
+                "condition": ""
+            },
+            "tolerance": 0.01
+        }
+    ]
+}
