@@ -3,6 +3,9 @@ import pyhocon
 import sqlglot
 from sqlglot import exp
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 MAX_LINES = 150
 
 def lint_hocon_file(file_path: str):

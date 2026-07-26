@@ -1,7 +1,11 @@
+import sys
 import requests
 import pyhocon
 import sqlglot
 from sqlglot import exp
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 OPENMETADATA_URL = "http://localhost:8585/api/v1/lineage"
 
@@ -45,7 +49,7 @@ def extract_and_push_lineage(hocon_path: str):
 
     # 发送 HTTP PUT 请求给 OpenMetadata
     response = requests.put(OPENMETADATA_URL, json=payload)
-    if response.status_ok:
+    if response.ok:
         print("🚀 成功将字段级血缘推送至 OpenMetadata！")
     else:
         print(f"⚠️ 血缘推送失败: {response.text}")

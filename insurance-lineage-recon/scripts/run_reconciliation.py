@@ -1,5 +1,9 @@
+import sys
 import psycopg2
 from psycopg2.extras import RealDictCursor
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 def run_auto_reconciliation(check_date: str):
     # 动态生成的对账 SQL
