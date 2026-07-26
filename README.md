@@ -29,22 +29,22 @@
 
 ```mermaid
 flowchart TD
-    subgraph Data Layer [数据层 (PostgreSQL)]
-        PAS[(pas_prod.t_policy<br/>保单主表)]
-        Billing[(billing_db.t_invoice<br/>计费发票表)]
-        Subledger[(subledger_db.t_journal_line<br/>副明细账)]
+    subgraph Data_Layer ["数据层 (PostgreSQL)"]
+        PAS[("pas_prod.t_policy<br/>保单主表")]
+        Billing[("billing_db.t_invoice<br/>计费发票表")]
+        Subledger[("subledger_db.t_journal_line<br/>副明细账")]
     end
 
-    subgraph ETL & Governance [数据处理与治理]
-        SeaTunnel[Apache SeaTunnel Jobs<br/>HOCON 配置 & SQL]
-        Linter[SQL Linter 静态门禁<br/>sqlglot AST 分析]
-        LineagePy[Lineage Extractor<br/>push_lineage.py]
-        ReconPy[Reconciliation Engine<br/>run_reconciliation.py]
+    subgraph ETL_Governance ["数据处理与治理"]
+        SeaTunnel["Apache SeaTunnel Jobs<br/>HOCON 配置 & SQL"]
+        Linter["SQL Linter 静态门禁<br/>sqlglot AST 分析"]
+        LineagePy["Lineage Extractor<br/>push_lineage.py"]
+        ReconPy["Reconciliation Engine<br/>run_reconciliation.py"]
     end
 
-    subgraph Platform & Monitoring [元数据与监控]
-        OpenMetadata[OpenMetadata Server<br/>http://localhost:8585]
-        CI[GitHub Actions CI<br/>ci_sql_gate.yml]
+    subgraph Platform_Monitoring ["元数据与监控"]
+        OpenMetadata["OpenMetadata Server<br/>http://localhost:8585"]
+        CI["GitHub Actions CI<br/>ci_sql_gate.yml"]
     end
 
     PAS -->|Extract| SeaTunnel
