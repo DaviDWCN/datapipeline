@@ -84,14 +84,16 @@ datapipeline/
     ├── dags/
     │   └── insurance_pipeline.py     # Apache Airflow 数据管道调度与依赖编排 DAG
     ├── scripts/
-    │   ├── recon_config.json         # 动态对账引擎配置文件 (Configuration-as-Code)
-    │   ├── sql_linter.py             # 基于 AST 的 SQL 规范检查器 (行数/Select * 校验)
+    │   ├── recon_config.json         # 动态对账引擎配置文件 (Configuration-as-Code 回退支持)
+    │   ├── sql_linter.py             # 基于 AST 的 SQL 规范检查器 (支持 .hocon/.sql 及目录扫描)
     │   ├── push_lineage.py           # 从 HOCON 解析字段级血缘并推送至 OpenMetadata
-    │   └── run_reconciliation.py     # 配置驱动的 PAS 保单 vs Billing 发票自动化对账脚本
+    │   └── run_reconciliation.py     # Ad-Hoc 零配置自动发现与动态对账执行引擎
     ├── seatunnel/
     │   └── jobs/
     │       └── pas_to_billing.hocon  # SeaTunnel ETL 抽取与转换配置文件 (HOCON)
     ├── sql/
+    │   ├── reconciliation/
+    │   │   └── pas_to_billing_daily.sql # 标准对账 SQL 声明式脚本 (自动发现机制)
     │   ├── 01_init_db_schemas.sql    # 初始化 PostgreSQL Schema 与模拟测试数据
     │   └── 02_setup_postgres_fdw.sql # PostgreSQL 跨库 FDW 扩展预留
     ├── docker-compose.yml            # PostgreSQL 15 & OpenMetadata 本地一键启动配置

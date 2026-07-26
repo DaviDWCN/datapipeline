@@ -9,4 +9,8 @@
 - [x] `m-cpg-go` project memory initialization (`init-bank` and `index`).
 - [x] Workspace-scoped customizations creation (`.agents/AGENTS.md` and `.agents/skills/m-cpg-memory/SKILL.md`).
 - [x] Comprehensive project architecture analysis & report generation.
+- [x] Ad-Hoc zero-config auto-discovery reconciliation engine implementation (`run_reconciliation.py`).
+- [x] Standard reconciliation SQL contract script creation (`sql/reconciliation/pas_to_billing_daily.sql`).
+- [x] Multi-target directory Linter scanner implementation (`sql_linter.py`).
+- [x] Airflow DAG update (`insurance_pipeline.py`).
 - [x] Project code graph re-indexing into local `m_cpg.db` memory database.

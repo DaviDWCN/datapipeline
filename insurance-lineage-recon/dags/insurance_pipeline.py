@@ -20,10 +20,10 @@ with DAG(
     catchup=False,
 ) as dag:
 
-    # 1. SQL Linter Gate
+    # 1. SQL Linter Gate (Scan both jobs and reconciliation dir)
     lint_sql_task = BashOperator(
         task_id='lint_sql',
-        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/sql_linter.py {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/seatunnel/jobs/pas_to_billing.hocon',
+        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/sql_linter.py {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/sql/reconciliation',
     )
 
     # 2. Extract and Push Lineage
@@ -32,10 +32,10 @@ with DAG(
         bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/push_lineage.py',
     )
 
-    # 3. Data Reconciliation
+    # 3. Data Reconciliation (Auto-discovery mode)
     run_recon_task = BashOperator(
         task_id='run_reconciliation',
-        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/run_reconciliation.py',
+        bash_command='python {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/scripts/run_reconciliation.py --dir {{ var.value.get("insurance_repo_path", "/opt/airflow/insurance-lineage-recon") }}/sql/reconciliation --date {{ ds }}',
     )
 
     # Define Workflow Dependencies
