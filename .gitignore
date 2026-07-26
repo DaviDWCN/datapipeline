@@ -1,0 +1,7 @@
+# m-cpg-go local index database
+m_cpg.db
+.m-cpg/
+
+# Python cache
+__pycache__/
+*.pyc
