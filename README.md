@@ -94,6 +94,14 @@ datapipeline/
 | **对账与脚本** | Python 3.10+ (`psycopg2`) | 自动化对账计算、血缘 HTTP API 推送 |
 | **持续集成** | GitHub Actions | 自动化代码门禁与静态 SQL 规范检查 |
 
+## 🏗️ 架构演进与企业级就绪 (Enterprise Readiness)
+
+为了打造稳定可靠且泛用度高的“企业级瑞士军刀”，系统在架构上进行了以下关键升级：
+
+1. **配置驱动设计 (Configuration as Code)**: 引入 `scripts/recon_config.json` 将对账规则抽象化。核心对账引擎 (`run_reconciliation.py`) 不再硬编码表名或字段名，而是通过读取配置动态生成并下推 SQL 至 PostgreSQL 执行，实现高度的泛用性。
+2. **工作流编排与调度 (Workflow Orchestration)**: 引入 Apache Airflow (`dags/insurance_pipeline.py`)。它接管了原先零散的脚本调用，提供了任务依赖管理 (Linter -> Lineage -> Recon)、失败重试、断点续跑等企业级特性。
+3. **计算下推 (Push-down Computation)**: 为避免海量数据对比导致的内存溢出 (OOM)，系统采用计算下推策略。聚合比对逻辑完全在数据库引擎层完成，Python 服务仅轻量级拉取汇总结果。
+
 ---
 
 ## 🚀 快速开始
@@ -135,7 +143,7 @@ python scripts/sql_linter.py seatunnel/jobs/pas_to_billing.hocon
 
 ### 5. 执行数据对账校验 (Reconciliation)
 
-执行 PAS 保单系统与 Billing 计费系统的自动金额对账：
+系统使用基于 `scripts/recon_config.json` 的动态配置引擎进行自动化对账：
 
 ```bash
 python scripts/run_reconciliation.py
