@@ -10,15 +10,16 @@
    - Ensures `DATABASE_CHANGE_LOG` and metadata schema tables are created automatically on fresh PostgreSQL installations before `openmetadata-server` boots.
    - Precisely mounts DDL scripts (`01_init_db_schemas.sql` & `02_setup_postgres_fdw.sql`) into `/docker-entrypoint-initdb.d/`, isolating templated reconciliation SQL files (`sql/reconciliation/*.sql`).
 
-3. **Enterprise Production Engineering Standard (生产级工程化设计)**:
+3. **AST-Driven Generic Lineage Extraction & Automatic Entity Resolution**:
+   - `push_lineage.py` uses `sqlglot` to dynamically inspect HOCON source & sink JDBC queries, automatically extracting source and target table entities without pre-configured entity names.
+   - **4-Tier FQN & Top-Level AST Filter**: Automatically resolves entity UUIDs via OpenMetadata REST API (`get_table_info`), filters top-level `exp.Select` expressions to avoid CTE alias pollution, and pushes valid `lineageDetails` payload under RS256 JWT Bearer Authentication.
+
+4. **Enterprise Production Engineering Standard (生产级工程化设计)**:
    - **Unified Logging Architecture**: Project-wide standardized `logging.StreamHandler(sys.stdout)` with module-specific loggers (`LineageExtractor`, `ReconciliationEngine`, `SQLLinter`) and type hints across all Python tools.
    - **SQL Injection Prevention**: Strict Regex and `datetime.strptime` validation on input dates before string interpolation in reconciliation SQL generation.
    - **Transaction Rollback Safety**: Automatic `conn.rollback()` handling on psycopg2 execution errors to prevent deadlocks and aborted transaction blocks.
    - **Airflow & CI/CD Quality Gate Alerts**: `--fail-on-discrepancy` command-line flag allowing reconciliation failures to return exit code `1` to break build pipelines and Airflow DAG runs.
    - **Multi-Dialect AST Parsing**: `--dialect` support in `sql_linter.py` (Postgres, MySQL, Oracle, Spark SQL, ClickHouse).
-
-4. **AST-Driven Generic Lineage Extraction**:
-   - `push_lineage.py` uses `sqlglot` to dynamically inspect HOCON source & sink JDBC queries, automatically extracting source and target table entities without pre-configured entity names, and deduplicates column mappings.
 
 5. **Config-Driven & Ad-Hoc Auto-Discovery Reconciliation**:
    - `run_reconciliation.py` parses SQL header tags (`-- @job_id:`, `-- @tolerance:`) and supports configurable partition column names (`date_column`), supporting any financial / transactional system (PAS, Billing, EBS, SAP, GL).

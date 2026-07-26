@@ -23,6 +23,7 @@ services:
     container_name: openmetadata_init
     environment:
       SERVER_HOST_ENV: http://localhost:8585
+      AUTHENTICATION_PROVIDER: "openmetadata"
       DB_DRIVER_CLASS: org.postgresql.Driver
       DB_SCHEME: postgresql
       DB_HOST: postgres
@@ -41,6 +42,7 @@ services:
     container_name: openmetadata_server
     environment:
       SERVER_HOST_ENV: http://localhost:8585
+      AUTHENTICATION_PROVIDER: "openmetadata"
       DB_DRIVER_CLASS: org.postgresql.Driver
       DB_SCHEME: postgresql
       DB_HOST: postgres

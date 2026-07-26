@@ -17,5 +17,7 @@
 - [x] Domain-entity decoupling refactoring (`push_lineage.py` & `run_reconciliation.py` dynamic table & column AST parsing).
 - [x] Multi-round Code Review & Engineering Refactoring (SQL injection prevention, transaction rollback, standard logging, multi-dialect linter, CI/CD fail flags, Docker volume mount isolation).
 - [x] OpenMetadata Docker Compose environment variables fix (`DB_HOST` & `DB_PORT`).
-- [x] Live end-to-end reconciliation demonstration executed successfully with status `BALANCED`.
+- [x] OpenMetadata automatic database migration init container (`openmetadata-init`).
+- [x] Automatic metadata entity registration & RS256 JWT Bearer Authentication implementation (`push_lineage.py` & `register_and_push_demo.py`).
+- [x] Live end-to-end column-level lineage push executed successfully to OpenMetadata Server (`200 OK`).
 - [x] Project code graph re-indexing into local `m_cpg.db` memory database.
