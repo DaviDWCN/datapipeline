@@ -15,5 +15,6 @@
 - [x] Airflow DAG update (`insurance_pipeline.py`).
 - [x] Full codebase hardcoding self-audit & environment-variable refactoring.
 - [x] Domain-entity decoupling refactoring (`push_lineage.py` & `run_reconciliation.py` dynamic table & column AST parsing).
-- [x] Full Code Review & Engineering Refactoring (SQL injection prevention, transaction rollback, standard logging, multi-dialect linter, CI/CD fail flags).
+- [x] Round 1 Code Review & Engineering Refactoring (SQL injection prevention, transaction rollback, standard logging, multi-dialect linter, CI/CD fail flags).
+- [x] Round 2 Code Review & Deep Bug Fixing (Docker container mount deadlock fix, CI/CD linting scope expansion, DDL idempotency, Linter regex precision fix, SQL monetary rounding).
 - [x] Project code graph re-indexing into local `m_cpg.db` memory database.

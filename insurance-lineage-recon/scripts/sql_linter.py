@@ -27,8 +27,9 @@ def lint_sql_content(sql_query: str, script_name: str, dialect: str = DEFAULT_DI
         logger.error(f"❌ ERROR [{script_name}]: SQL 超过 {MAX_LINES} 行限制（当前 {len(lines)} 行）！")
         return False
 
-    # 动态替换任何 {placeholder} 占位符方便语法解析
-    eval_sql = re.sub(r'\{[a-zA-Z0-9_]+\}', "'2026-01-01'", sql_query)
+    # 动态替换任何 '{placeholder}' 或 {placeholder} 占位符方便语法解析
+    eval_sql = re.sub(r"\'\{[a-zA-Z0-9_]+\}\'", "'2026-01-01'", sql_query)
+    eval_sql = re.sub(r"\{[a-zA-Z0-9_]+\}", "'2026-01-01'", eval_sql)
 
     # 2. 解析 AST 检查强规范
     try:
