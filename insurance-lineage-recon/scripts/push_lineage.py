@@ -30,19 +30,22 @@ def get_openmetadata_jwt_token() -> str:
     if token_str:
         return token_str
 
-    try:
-        conn = psycopg2.connect("host=localhost dbname=insurance_dw user=admin password=adminpassword")
-        with conn.cursor() as cur:
-            cur.execute("SELECT json FROM user_entity WHERE name = 'ingestion-bot';")
-            row = cur.fetchone()
-            if row:
-                user_json = row[0] if isinstance(row[0], dict) else json.loads(row[0])
-                auth_mech = user_json.get("authenticationMechanism", {})
-                config = auth_mech.get("config", {})
-                token_str = config.get("JWTToken", "")
-        conn.close()
-    except Exception:
-        pass
+    for db_port in [5433, 5432]:
+        try:
+            conn = psycopg2.connect(f"host=localhost port={db_port} dbname=insurance_dw user=admin password=adminpassword")
+            with conn.cursor() as cur:
+                cur.execute("SELECT json FROM user_entity WHERE name = 'ingestion-bot';")
+                row = cur.fetchone()
+                if row:
+                    user_json = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+                    auth_mech = user_json.get("authenticationMechanism", {})
+                    config = auth_mech.get("config", {})
+                    token_str = config.get("JWTToken", "")
+            conn.close()
+            if token_str:
+                break
+        except Exception:
+            pass
     return token_str
 
 def resolve_table_info(fqn: str, headers: dict) -> Tuple[Optional[str], str]:
