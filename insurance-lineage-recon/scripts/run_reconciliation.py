@@ -2,11 +2,22 @@ import sys
 import json
 import os
 import argparse
+from datetime import datetime
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+def get_db_connection():
+    host = os.getenv("POSTGRES_HOST", "localhost")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    dbname = os.getenv("POSTGRES_DB", "insurance_dw")
+    user = os.getenv("POSTGRES_USER", "admin")
+    password = os.getenv("POSTGRES_PASSWORD", "adminpassword")
+
+    dsn = f"host={host} port={port} dbname={dbname} user={user} password={password}"
+    return psycopg2.connect(dsn)
 
 def parse_sql_meta(sql_content: str) -> dict:
     meta = {"job_id": "adhoc_job", "tolerance": 0.01}
@@ -26,7 +37,7 @@ def execute_recon_sql_script(conn, file_path: str, check_date: str):
     meta = parse_sql_meta(raw_sql)
     job_name = meta.get("job_id", job_id)
 
-    # 注入日期参数
+    # 动态注入日期参数
     exec_sql = raw_sql.format(check_date=check_date)
 
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -53,8 +64,12 @@ def build_recon_sql(job_config, check_date: str):
     tgt = job_config["target"]
     tolerance = job_config.get("tolerance", 0.01)
 
-    src_where = f"WHERE {src['condition']} AND accounting_date = '{check_date}'" if src.get("condition") else f"WHERE accounting_date = '{check_date}'"
-    tgt_where = f"WHERE {tgt['condition']} AND accounting_date = '{check_date}'" if tgt.get("condition") else f"WHERE accounting_date = '{check_date}'"
+    date_col = job_config.get("date_column", "accounting_date")
+    src_date_filter = f"{src.get('date_column', date_col)} = '{check_date}'"
+    tgt_date_filter = f"{tgt.get('date_column', date_col)} = '{check_date}'"
+
+    src_where = f"WHERE {src['condition']} AND {src_date_filter}" if src.get("condition") else f"WHERE {src_date_filter}"
+    tgt_where = f"WHERE {tgt['condition']} AND {tgt_date_filter}" if tgt.get("condition") else f"WHERE {tgt_date_filter}"
 
     return f"""
     WITH src_agg AS (
@@ -92,13 +107,14 @@ def run_config_reconciliation(conn, check_date: str):
             print(f"📊 对账结果 [{job['job_id']}] [{check_date}]: 源端={res[src_alias]}, 目标端={res[tgt_alias]}, 差异={res['diff']}, 状态={res['status']}")
 
 def main():
+    default_date = os.getenv("RECON_CHECK_DATE", "2026-07-24")
     parser = argparse.ArgumentParser(description="Insurance Lineage Reconciliation Runner")
     parser.add_argument("--file", help="Path to single Ad-Hoc .sql file to run")
     parser.add_argument("--dir", help="Path to directory containing .sql reconciliation files for auto-discovery")
-    parser.add_argument("--date", default="2026-07-24", help="Accounting date (default: 2026-07-24)")
+    parser.add_argument("--date", default=default_date, help=f"Accounting date (default: {default_date})")
     args = parser.parse_args()
 
-    conn = psycopg2.connect("host=localhost dbname=insurance_dw user=admin password=adminpassword")
+    conn = get_db_connection()
 
     try:
         if args.file:
@@ -112,7 +128,6 @@ def main():
             for sql_file in sql_files:
                 execute_recon_sql_script(conn, sql_file, args.date)
         else:
-            # 默认检查 sql/reconciliation 目录，若不存在则回退至 config
             default_dir = os.path.join(os.path.dirname(__file__), "..", "sql", "reconciliation")
             if os.path.exists(default_dir) and any(f.endswith('.sql') for f in os.listdir(default_dir)):
                 print(f"🔍 自动扫描默认对账目录: {default_dir}")

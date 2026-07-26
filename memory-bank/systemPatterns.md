@@ -1,28 +1,21 @@
 # System Patterns & Architecture Analysis
 
 ## Core Architectural Design Patterns
-1. **Ad-Hoc Zero-Config Auto-Discovery Engine**:
-   - `run_reconciliation.py` automatically scans `sql/reconciliation/*.sql` for declarative reconciliation scripts.
-   - Eliminates manual updates to `recon_config.json` when adding new reconciliation checks.
-   - CLI flags: `--file <path>` (single Ad-Hoc run), `--dir <path>` (directory batch discovery), fallback to `recon_config.json`.
+1. **Generic Domain-Agnostic Engine Design (完全泛化解耦架构)**:
+   - Core Python tools (`push_lineage.py`, `run_reconciliation.py`, `sql_linter.py`) contain ZERO hardcoded domain tables, schemas (such as PAS, Billing, EBS), or hardcoded date columns.
+   - Domain table structures (e.g. `pas_prod.t_policy`, `billing_db.t_invoice`) are strictly isolated as **configuration samples / test instances (样例配置)** rather than embedded inside core python tool code.
 
-2. **Reconciliation SQL Declarative Contract**:
-   - Header metadata tags: `-- @job_id: <name>`, `-- @tolerance: 0.01`.
-   - Templated `{check_date}` parameter.
-   - Expected CTE contract structure (`src_agg`, `tgt_agg`) and mandatory result fields (`src_sum`, `tgt_sum`, `diff`, `status`).
+2. **AST-Driven Generic Lineage Extraction**:
+   - `push_lineage.py` uses `sqlglot` to dynamically inspect HOCON source & sink JDBC queries, automatically extracting source and target table entities without pre-configured entity names.
 
-3. **Push-down Computation**:
-   - Heavy aggregation and difference calculation is pushed down to PostgreSQL DB layer to avoid Python OOM errors.
+3. **Config-Driven & Ad-Hoc Auto-Discovery Reconciliation**:
+   - `run_reconciliation.py` parses SQL header tags (`-- @job_id:`, `-- @tolerance:`) and supports configurable partition column names (`date_column`), supporting any financial / transactional system (PAS, Billing, EBS, SAP, GL).
 
-4. **Multi-Target AST Static Linter**:
-   - `sql_linter.py`: Supports scanning both `.hocon` jobs and `.sql` script directories.
-   - AST validation via `sqlglot` (max 150 lines, strictly forbids `SELECT *`, checks time partition filter).
+4. **Environment-Driven Infrastructure Configuration**:
+   - Database connection parameters (`POSTGRES_*`), OpenMetadata URL (`OPENMETADATA_URL`), and Linter thresholds (`MAX_SQL_LINES`) are fully configurable via environment variables with sensible defaults.
 
-5. **Workflow Orchestration**:
-   - `insurance_pipeline.py` Airflow DAG automatically lints `sql/reconciliation/` and triggers auto-discovered reconciliation tasks.
-
-6. **Cross-Platform UTF-8 Output Safeguard**:
+5. **Cross-Platform UTF-8 Output Safeguard**:
    - All Python scripts reconfigure `sys.stdout` to UTF-8 with error replacement to guarantee clean execution across Windows GBK terminals.
 
-7. **External Project Memory Integration**:
+6. **External Project Memory Integration**:
    - Integrated `m-cpg-go` (`D:\workspace\m-cpg-go\m-cpg-go.exe`) code graph and vector memory engine (`./m_cpg.db` & `./memory-bank/`) scoped strictly to this workspace.

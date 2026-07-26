@@ -13,4 +13,6 @@
 - [x] Standard reconciliation SQL contract script creation (`sql/reconciliation/pas_to_billing_daily.sql`).
 - [x] Multi-target directory Linter scanner implementation (`sql_linter.py`).
 - [x] Airflow DAG update (`insurance_pipeline.py`).
+- [x] Full codebase hardcoding self-audit & environment-variable refactoring.
+- [x] Domain-entity decoupling refactoring (`push_lineage.py` & `run_reconciliation.py` dynamic table & column AST parsing).
 - [x] Project code graph re-indexing into local `m_cpg.db` memory database.

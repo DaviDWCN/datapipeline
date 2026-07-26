@@ -1,4 +1,6 @@
 import sys
+import os
+import argparse
 import requests
 import pyhocon
 import sqlglot
@@ -7,38 +9,76 @@ from sqlglot import exp
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
-OPENMETADATA_URL = "http://localhost:8585/api/v1/lineage"
+OPENMETADATA_URL = os.getenv("OPENMETADATA_URL", "http://localhost:8585/api/v1/lineage")
+DB_PREFIX = os.getenv("DB_PREFIX", "insurance_dw")
 
-def extract_and_push_lineage(hocon_path: str):
+def extract_tables_from_sql(sql_query: str) -> list:
+    if not sql_query:
+        return []
+    try:
+        parsed = sqlglot.parse_one(sql_query, read="postgres")
+        tables = []
+        for table_expr in parsed.find_all(exp.Table):
+            table_name = table_expr.sql()
+            tables.append(table_name)
+        return list(dict.fromkeys(tables))
+    except Exception:
+        return []
+
+def format_fqn(table_name: str, db_prefix: str) -> str:
+    if not table_name:
+        return ""
+    if db_prefix and not table_name.startswith(f"{db_prefix}."):
+        return f"{db_prefix}.{table_name}"
+    return table_name
+
+def extract_and_push_lineage(hocon_path: str, override_from: str = None, override_to: str = None):
+    if not os.path.exists(hocon_path):
+        print(f"❌ ERROR: HOCON 配置文件不存在: {hocon_path}")
+        return
+
     conf = pyhocon.ConfigFactory.parse_file(hocon_path)
-    sql_query = conf.get("transform.Sql.query")
 
-    parsed = sqlglot.parse_one(sql_query, read="postgres")
+    # 1. 动态提取 Transform SQL 语句
+    sql_query = conf.get("transform.Sql.query", "")
 
-    # 抽取字段映射 (Simplified Mapping)
+    # 2. 从 Source JDBC Query 动态提取源表
+    source_query = conf.get("source.Jdbc.query", "")
+    source_tables = extract_tables_from_sql(source_query)
+    from_entity = override_from or (format_fqn(source_tables[0], DB_PREFIX) if source_tables else "unknown_source")
+
+    # 3. 从 Sink JDBC Query 动态提取目标表
+    sink_query = conf.get("sink.Jdbc.query", "")
+    sink_tables = extract_tables_from_sql(sink_query)
+    to_entity = override_to or (format_fqn(sink_tables[0], DB_PREFIX) if sink_tables else "unknown_target")
+
+    # 4. 基于 AST 提取字段级映射 (Column Lineage)
     column_lineage = []
-    for select in parsed.find_all(exp.Select):
-        for expr in select.expressions:
-            target_col = expr.alias_or_name
-            # 找到计算表达式中用到的源字段
-            source_cols = [f"insurance_dw.pas_prod.t_policy.{col.name}" for col in expr.find_all(exp.Column)]
+    if sql_query:
+        try:
+            parsed_transform = sqlglot.parse_one(sql_query, read="postgres")
+            for select in parsed_transform.find_all(exp.Select):
+                for expr in select.expressions:
+                    target_col = expr.alias_or_name
+                    source_cols = [f"{from_entity}.{col.name}" for col in expr.find_all(exp.Column)]
+                    if source_cols:
+                        column_lineage.append({
+                            "fromColumns": source_cols,
+                            "toColumn": f"{to_entity}.{target_col}"
+                        })
+        except Exception as e:
+            print(f"⚠️ Transform SQL AST 解析警告: {e}")
 
-            if source_cols:
-                column_lineage.append({
-                    "fromColumns": source_cols,
-                    "toColumn": f"insurance_dw.billing_db.t_invoice.{target_col}"
-                })
-
-    # 构造 OpenMetadata Lineage Payload
+    # 5. 构造通用 OpenMetadata Lineage Payload
     payload = {
         "edge": {
             "fromEntity": {
                 "type": "table",
-                "fullyQualifiedName": "insurance_dw.pas_prod.t_policy"
+                "fullyQualifiedName": from_entity
             },
             "toEntity": {
                 "type": "table",
-                "fullyQualifiedName": "insurance_dw.billing_db.t_invoice"
+                "fullyQualifiedName": to_entity
             },
             "lineDetails": {
                 "sqlQuery": sql_query,
@@ -47,12 +87,24 @@ def extract_and_push_lineage(hocon_path: str):
         }
     }
 
-    # 发送 HTTP PUT 请求给 OpenMetadata
-    response = requests.put(OPENMETADATA_URL, json=payload)
-    if response.ok:
-        print("🚀 成功将字段级血缘推送至 OpenMetadata！")
-    else:
-        print(f"⚠️ 血缘推送失败: {response.text}")
+    # 6. 推送至 OpenMetadata API
+    try:
+        response = requests.put(OPENMETADATA_URL, json=payload, timeout=10)
+        if response.ok:
+            print(f"🚀 成功将字段级血缘动态推送至 OpenMetadata! ({from_entity} -> {to_entity})")
+        else:
+            print(f"⚠️ 血缘推送响应状态码 [{response.status_code}]: {response.text}")
+    except Exception as e:
+        print(f"⚠️ 无法连接到 OpenMetadata ({OPENMETADATA_URL}): {e}")
+
+def main():
+    parser = argparse.ArgumentParser(description="Generic SeaTunnel HOCON Lineage Extractor")
+    parser.add_argument("hocon_path", nargs="?", default="seatunnel/jobs/pas_to_billing.hocon", help="Path to HOCON job configuration file")
+    parser.add_argument("--from-entity", help="Override source entity FQN")
+    parser.add_argument("--to-entity", help="Override target entity FQN")
+    args = parser.parse_args()
+
+    extract_and_push_lineage(args.hocon_path, args.from_entity, args.to_entity)
 
 if __name__ == "__main__":
-    extract_and_push_lineage("seatunnel/jobs/pas_to_billing.hocon")
+    main()

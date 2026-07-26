@@ -1,8 +1,7 @@
 # Active Context & Comprehensive Analysis Summary
 
 ## Current Status & Implemented Enhancements
-- **Zero-Config Ad-Hoc Reconciliation**: Created `sql/reconciliation/` directory and sample script `pas_to_billing_daily.sql`.
-- **Linter Multi-Target Support**: Enhanced `sql_linter.py` to recursively scan directories and lint standalone `.sql` files alongside `.hocon` files.
-- **Auto-Discovery Reconciliation Engine**: Upgraded `run_reconciliation.py` to support `--file`, `--dir`, header tags (`-- @job_id`, `-- @tolerance`), auto-discovery, and backward-compatible config fallback.
-- **Airflow DAG Integration**: Updated `insurance_pipeline.py` DAG tasks to run directory-level linting and auto-discovered reconciliation.
-- **Documentation & Memory**: README.md and `./memory-bank/` synced with latest Ad-Hoc zero-config features.
+- **Complete Decoupling of Domain Entities**: Refactored `push_lineage.py` and `run_reconciliation.py` so that all domain table names (`pas_prod`, `billing_db`, `t_policy`, `t_invoice`) and column names (`accounting_date`) are completely removed from core python logic.
+- **Dynamic AST Lineage Parsing**: `push_lineage.py` now parses HOCON source and sink SQL using `sqlglot` to automatically derive source and target entities for any domain.
+- **Configurable Date Partitioning**: `run_reconciliation.py` now supports configurable partition column names (`date_column`), making it generic for EBS, SAP, PAS, Billing, and GL schemas.
+- **Documentation & Memory**: README.md and `./memory-bank/` synced with latest domain-decoupled architecture.
