@@ -5,16 +5,17 @@
    - Core Python tools (`push_lineage.py`, `run_reconciliation.py`, `sql_linter.py`) contain ZERO hardcoded domain tables, schemas (such as PAS, Billing, EBS), or hardcoded date columns.
    - Domain table structures (e.g. `pas_prod.t_policy`, `billing_db.t_invoice`) are strictly isolated as **configuration samples / test instances (样例配置)** rather than embedded inside core python tool code.
 
-2. **Enterprise Production Engineering Standard (生产级工程化设计)**:
+2. **Idempotent Infrastructure & OpenMetadata Bootstrap Pattern**:
+   - `docker-compose.yml` includes an `openmetadata-init` container executing `./bootstrap/bootstrap_storage.sh migrate-all` prior to Web server startup.
+   - Ensures `DATABASE_CHANGE_LOG` and metadata schema tables are created automatically on fresh PostgreSQL installations before `openmetadata-server` boots.
+   - Precisely mounts DDL scripts (`01_init_db_schemas.sql` & `02_setup_postgres_fdw.sql`) into `/docker-entrypoint-initdb.d/`, isolating templated reconciliation SQL files (`sql/reconciliation/*.sql`).
+
+3. **Enterprise Production Engineering Standard (生产级工程化设计)**:
    - **Unified Logging Architecture**: Project-wide standardized `logging.StreamHandler(sys.stdout)` with module-specific loggers (`LineageExtractor`, `ReconciliationEngine`, `SQLLinter`) and type hints across all Python tools.
    - **SQL Injection Prevention**: Strict Regex and `datetime.strptime` validation on input dates before string interpolation in reconciliation SQL generation.
    - **Transaction Rollback Safety**: Automatic `conn.rollback()` handling on psycopg2 execution errors to prevent deadlocks and aborted transaction blocks.
    - **Airflow & CI/CD Quality Gate Alerts**: `--fail-on-discrepancy` command-line flag allowing reconciliation failures to return exit code `1` to break build pipelines and Airflow DAG runs.
    - **Multi-Dialect AST Parsing**: `--dialect` support in `sql_linter.py` (Postgres, MySQL, Oracle, Spark SQL, ClickHouse).
-
-3. **Idempotent Infrastructure & Docker Safety (容器生命周期幂等防护)**:
-   - `docker-compose.yml` precisely mounts DDL scripts (`01_init_db_schemas.sql` & `02_setup_postgres_fdw.sql`) into `/docker-entrypoint-initdb.d/`, isolating templated reconciliation SQL files (`sql/reconciliation/*.sql`) to prevent container boot syntax errors.
-   - DDL scripts strictly use `CREATE TABLE IF NOT EXISTS` and `ON CONFLICT DO NOTHING` for idempotent database startup.
 
 4. **AST-Driven Generic Lineage Extraction**:
    - `push_lineage.py` uses `sqlglot` to dynamically inspect HOCON source & sink JDBC queries, automatically extracting source and target table entities without pre-configured entity names, and deduplicates column mappings.
